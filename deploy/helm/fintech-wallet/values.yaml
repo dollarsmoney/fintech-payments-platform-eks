@@ -1,0 +1,119 @@
+image:
+  registry: "ghcr.io/dollarsmoney/fintech-payments-platform-eks"
+  tag: "latest"
+  pullPolicy: Always # needed while tag is the moving "latest"
+
+serviceAccount:
+  create: true
+  name: "fintech-wallet-sa"
+  # Set to the IRSA role ARN provisioned by Terraform (Phase 6)
+  roleArn: ""
+
+# Runtime credentials come from AWS Secrets Manager synced into a K8s Secret
+# (e.g. via External Secrets Operator). Never store secrets in values.yaml.
+envSecretName: "fintech-wallet-secrets"
+
+# Non-secret environment defaults
+config:
+  kafkaBrokers: "kafka:9092"
+  nibssSimulatorUrl: "http://fintech-wallet-nibss-simulator:4010"
+  webhookUrl: "http://fintech-wallet-webhook:4020/webhooks/nibss"
+  simMode: "success"
+
+# AWS Load Balancer Controller (ALB + WAF). Do NOT use retired community ingress-nginx.
+ingress:
+  enabled: true
+  className: "alb"
+  wafAclArn: ""
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/healthcheck-path: /health
+  hosts:
+    - host: ""
+      paths:
+        - path: /webhooks
+          pathType: Prefix
+          service: webhook
+          port: 4020
+        - path: /
+          pathType: Prefix
+          service: api
+          port: 4000
+
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: false
+
+services:
+  api:
+    enabled: true
+    imageRepo: "api"
+    replicas: 2
+    port: 4000
+    http: true
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 256Mi
+
+  payout-worker:
+    enabled: true
+    imageRepo: "payout-worker"
+    replicas: 2
+    port: null
+    http: false
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 256Mi
+
+  webhook:
+    enabled: true
+    imageRepo: "webhook"
+    replicas: 2
+    port: 4020
+    http: true
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 256Mi
+
+  reconciliation:
+    enabled: true
+    imageRepo: "reconciliation"
+    replicas: 1
+    port: 4030
+    http: true
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 256Mi
+
+  nibss-simulator:
+    enabled: true
+    imageRepo: "nibss-simulator"
+    replicas: 1
+    port: 4010
+    http: true
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 256Mi

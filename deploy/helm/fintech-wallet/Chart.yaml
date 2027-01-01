@@ -1,0 +1,6 @@
+apiVersion: v2
+name: fintech-wallet
+description: Helm chart for the NIP-style learning fintech wallet services (EKS + ALB/WAF, no ingress-nginx)
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

@@ -1,0 +1,27 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: fintech-wallet-dev
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: "https://github.com/dollarsmoney/fintech-payments-platform-eks.git"
+    targetRevision: main
+    path: deploy/helm/fintech-wallet
+    helm:
+      releaseName: fintech-wallet
+      values: |
+        serviceAccount:
+          roleArn: "arn:aws:iam::ACCOUNT_ID:role/fintech-wallet-dev-wallet-pods-irsa"
+        ingress:
+          wafAclArn: "arn:aws:wafv2:eu-west-1:ACCOUNT_ID:regional/webacl/fintech-wallet-dev-alb-waf/REPLACE_ME"
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: fintech-wallet
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

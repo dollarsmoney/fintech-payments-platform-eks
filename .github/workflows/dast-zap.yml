@@ -1,0 +1,99 @@
+name: DAST (OWASP ZAP)
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "apps/api/**"
+      - "apps/webhook/**"
+      - "docs/openapi.yaml"
+      - ".github/workflows/dast-zap.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  zap-api-scan:
+    name: OWASP ZAP API Scan (local runner target)
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: wallet
+          POSTGRES_PASSWORD: wallet_ci_only
+          POSTGRES_DB: wallet
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U wallet -d wallet"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install and build workspace
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      - name: Apply PostgreSQL migrations
+        env:
+          PGPASSWORD: wallet_ci_only
+        run: |
+          psql -h 127.0.0.1 -U wallet -d wallet -f packages/db/migrations/0001_ledger.sql
+          psql -h 127.0.0.1 -U wallet -d wallet -f packages/db/migrations/0002_reconciliation.sql
+
+      - name: Start nibss-simulator and api
+        env:
+          DATABASE_URL: postgresql://wallet:wallet_ci_only@127.0.0.1:5432/wallet
+          NIBSS_SIMULATOR_URL: http://127.0.0.1:4010
+          SIM_MODE: success
+        run: |
+          node apps/nibss-simulator/dist/server.js &
+          node apps/api/dist/server.js &
+          for i in $(seq 1 20); do
+            if curl -sf http://127.0.0.1:4000/health > /dev/null && curl -sf http://127.0.0.1:4010/health > /dev/null; then
+              echo "Services are healthy"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Services failed to become healthy"
+          exit 1
+
+      # Runs ZAP against our own ephemeral localhost API using the OpenAPI spec.
+      # -I keeps the job green on warnings while you learn and inspect the report.
+      - name: Run OWASP ZAP API scan
+        run: |
+          mkdir -p zap-reports
+          chmod 777 zap-reports
+          docker run --rm --network host \
+            -v "${{ github.workspace }}:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:stable zap-api-scan.py \
+            -t /zap/wrk/docs/openapi.yaml \
+            -f openapi \
+            -r zap-reports/report.html \
+            -J zap-reports/report.json \
+            -w zap-reports/report.md \
+            -I
+
+      - name: Upload ZAP report artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: owasp-zap-api-report
+          path: zap-reports/

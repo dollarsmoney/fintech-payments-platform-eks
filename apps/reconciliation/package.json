@@ -1,0 +1,28 @@
+{
+  "name": "@fintech/reconciliation",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@fintech/db": "workspace:*",
+    "@fintech/rail-adapter": "workspace:*",
+    "@fintech/types": "workspace:*"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.2.15",
+    "@fintech/ledger": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node dist/server.js",
+    "test": "vitest run"
+  }
+}

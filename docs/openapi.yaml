@@ -1,0 +1,130 @@
+openapi: 3.0.3
+info:
+  title: Fintech Wallet API
+  version: 0.1.0
+  description: Learning NIP-style instant transfer wallet API (for local/CI OWASP ZAP API scanning).
+servers:
+  - url: http://local  host:4000
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        "200":
+          description: Service is healthy
+  /accounts:
+    post:
+      summary: Create a customer wallet account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [customerId]
+              properties:
+                customerId:
+                  type: string
+                  example: zap-test-user
+                initialDepositKobo:
+                  type: string
+                  example: "500000"
+      responses:
+        "201":
+          description: Account created
+        "400":
+          description: Validation error
+  /accounts/{customerId}/balance:
+    get:
+      summary: Get available and pending balance in integer kobo
+      parameters:
+        - name: customerId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Wallet balance
+        "404":
+          description: Account not found
+  /name-enquiry:
+    get:
+      summary: Look up recipient account name before sending money
+      parameters:
+        - name: bankCode
+          in: query
+          required: true
+          schema:
+            type: string
+            example: "044"
+        - name: accountNumber
+          in: query
+          required: true
+          schema:
+            type: string
+            example: "0123456789"
+      responses:
+        "200":
+          description: Recipient account found
+        "404":
+          description: Recipient account not found
+  /transfers:
+    post:
+      summary: Initiate an outbound transfer (places hold in ledger)
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            example: zap-idem-1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - customerId
+                - destinationBankCode
+                - destinationAccountNumber
+                - destinationAccountName
+                - amountKobo
+              properties:
+                customerId:
+                  type: string
+                  example: zap-test-user
+                destinationBankCode:
+                  type: string
+                  example: "044"
+                destinationAccountNumber:
+                  type: string
+                  example: "0123456789"
+                destinationAccountName:
+                  type: string
+                  example: Bola Ade
+                amountKobo:
+                  type: string
+                  example: "10000"
+      responses:
+        "202":
+          description: Transfer accepted (funds held)
+        "400":
+          description: Missing header or invalid input
+        "422":
+          description: Insufficient funds
+  /transfers/{transferId}:
+    get:
+      summary: Get transfer status and details
+      parameters:
+        - name: transferId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Transfer details
+        "404":
+          description: Transfer not found
