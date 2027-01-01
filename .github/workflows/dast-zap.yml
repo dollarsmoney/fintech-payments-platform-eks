@@ -2,11 +2,14 @@ name: DAST (OWASP ZAP)
 
 on:
   workflow_dispatch:
+  push:
+    branches: ["main"]
   pull_request:
     branches: ["main"]
     paths:
       - "apps/api/**"
-      - "apps/webhook/**"
+      - "apps/nibss-simulator/**"
+      - "packages/**"
       - "docs/openapi.yaml"
       - ".github/workflows/dast-zap.yml"
 
@@ -36,19 +39,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 9.15.0
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - name: Install and build workspace
+      - name: Build the Docker images under test
         run: |
-          pnpm install --frozen-lockfile
-          pnpm build
+          docker build -f apps/api/Dockerfile -t api:zap .
+          docker build -f apps/nibss-simulator/Dockerfile -t nibss-simulator:zap .
 
       - name: Apply PostgreSQL migrations
         env:
@@ -57,14 +51,13 @@ jobs:
           psql -h 127.0.0.1 -U wallet -d wallet -f packages/db/migrations/0001_ledger.sql
           psql -h 127.0.0.1 -U wallet -d wallet -f packages/db/migrations/0002_reconciliation.sql
 
-      - name: Start nibss-simulator and api
-        env:
-          DATABASE_URL: postgresql://wallet:wallet_ci_only@127.0.0.1:5432/wallet
-          NIBSS_SIMULATOR_URL: http://127.0.0.1:4010
-          SIM_MODE: success
+      - name: Start the nibss-simulator and api containers
         run: |
-          node apps/nibss-simulator/dist/server.js &
-          node apps/api/dist/server.js &
+          docker run -d --name nibss-simulator --network host -e SIM_MODE=success nibss-simulator:zap
+          docker run -d --name api --network host \
+            -e DATABASE_URL=postgresql://wallet:wallet_ci_only@127.0.0.1:5432/wallet \
+            -e NIBSS_SIMULATOR_URL=http://127.0.0.1:4010 \
+            api:zap
           for i in $(seq 1 20); do
             if curl -sf http://127.0.0.1:4000/health > /dev/null && curl -sf http://127.0.0.1:4010/health > /dev/null; then
               echo "Services are healthy"
@@ -73,6 +66,7 @@ jobs:
             sleep 1
           done
           echo "Services failed to become healthy"
+          docker logs api; docker logs nibss-simulator
           exit 1
 
       # Runs ZAP against our own ephemeral localhost API using the OpenAPI spec.

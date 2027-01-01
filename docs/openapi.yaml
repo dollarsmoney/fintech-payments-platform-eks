@@ -4,7 +4,7 @@ info:
   version: 0.1.0
   description: Learning NIP-style instant transfer wallet API (for local/CI OWASP ZAP API scanning).
 servers:
-  - url: http://local  host:4000
+  - url: http://localhost:4000
 paths:
   /health:
     get:
