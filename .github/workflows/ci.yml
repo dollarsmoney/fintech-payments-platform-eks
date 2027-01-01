@@ -50,7 +50,7 @@ jobs:
       contents: read
       packages: write
     env:
-      IMAGE: ghcr.io/${{ github.repository }}/${{ matrix.app }}
+      IMAGE: ghcr.io/${{ github.repository_owner }}/fintech-payments/${{ matrix.app }}
     strategy:
       fail-fast: false
       matrix:

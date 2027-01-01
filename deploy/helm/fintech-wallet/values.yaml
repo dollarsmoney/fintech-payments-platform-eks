@@ -1,5 +1,5 @@
 image:
-  registry: "ghcr.io/dollarsmoney/fintech-payments-platform-eks"
+  registry: "ghcr.io/dollarsmoney/fintech-payments"
   tag: "latest"
   pullPolicy: Always # needed while tag is the moving "latest"
 
