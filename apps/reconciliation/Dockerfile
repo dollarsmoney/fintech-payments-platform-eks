@@ -30,6 +30,11 @@ RUN pnpm --filter-prod "@fintech/reconciliation..." build \
 
 FROM node:${NODE_VERSION}-alpine AS runtime
 ENV NODE_ENV=production
+# Apply Alpine security updates, and drop the package managers: the service only
+# needs node, and their bundled dependencies carry known vulnerabilities
+RUN apk upgrade --no-cache \
+ && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx \
+      /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-*
 WORKDIR /app
 COPY --from=builder /out/package.json ./
 COPY --from=builder /out/node_modules ./node_modules

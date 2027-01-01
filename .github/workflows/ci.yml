@@ -65,6 +65,7 @@ jobs:
           context: .
           file: apps/${{ matrix.app }}/Dockerfile
           load: true
+          no-cache-filters: runtime # always fetch the latest Alpine updates
           tags: scan/${{ matrix.app }}:${{ github.sha }}
           cache-from: type=gha,scope=${{ matrix.app }}
           cache-to: type=gha,mode=max,scope=${{ matrix.app }}
