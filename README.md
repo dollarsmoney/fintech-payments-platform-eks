@@ -43,9 +43,11 @@ flowchart LR
 
 | Area | Implementation |
 | :--- | :--- |
-| Containers | One multi-stage Dockerfile per service, running as a non-root user |
+| Containers | One multi-stage Dockerfile per service, running as a non-root user with no package managers in the final image |
 | CI | GitHub Actions: typecheck, tests, Helm lint, and image builds pushed to GHCR from `main` |
-| Security testing | OWASP ZAP scan of the API |
+| Image scanning | Trivy scans every image, and fixable high or critical vulnerabilities block publishing |
+| Dynamic testing | OWASP ZAP scans the API while it runs from its Docker image |
+| Code analysis | SonarQube workflow, active once a `SONAR_TOKEN` secret is set |
 | Infrastructure | Terraform modules for VPC, EKS, RDS, ElastiCache, MSK (optional), IAM roles for pods, and WAF |
 | Delivery | Helm chart and an Argo CD application for GitOps |
 
